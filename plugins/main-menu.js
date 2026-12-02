@@ -7,7 +7,6 @@ import { spawn } from 'child_process';
 import { runtime } from '../lib/functions.js';
 import axios from 'axios';
 import { fileURLToPath } from 'url';
-import { BRAND_DP, getChannelContext } from '../lib/brand.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,14 +22,41 @@ const toSmallCaps = (text) => {
     return text.toLowerCase().split('').map(char => smallCapsMap[char] || char).join('');
 };
 
-// --- AAQIL MD MENU STYLE (category blocks) ---
-const formatCategory = (category, cmds, prefix) => {
+// --- NEW STYLISH CATEGORY DESIGN ---
+const formatCategory = (category, cmds) => {
     const validCmds = cmds.filter(cmd => cmd.pattern && cmd.pattern.trim() !== '');
     if (validCmds.length === 0) return '';
 
-    const catName = toSmallCaps(category);
-    const body = validCmds.map(cmd => `│ ◦ ${prefix}${toSmallCaps(cmd.pattern)}`).join('\n');
-    return `\n┏▣ ◈ *${catName}* ◈\n${body}\n┗▣\n`;
+    const catName = toSmallCaps(category).toUpperCase();
+    const icon = {
+        main: '🏠', owner: '👑', download: '📥', group: '👥', utility: '🔧',
+        audio: '🎵', misc: '📦', other: '📂', settings: '⚙️', setting: '⚙️',
+        search: '🔍', tools: '🛠️', reading: '📖', moderation: '🛡️',
+        hayasong: '🎶', haya: '🌸', hack: '💻', fun: '🎮', ai: '🤖', 'ai-pro': '🧠'
+    }[category.toLowerCase()] || '✦';
+
+    let title = `┏━━❰ ${icon} ${catName} ❱━━┓\n`;
+    let body = validCmds.map(c => `┃ ▸ ${toSmallCaps(c.pattern)}`).join('\n');
+    let footer = `┗━━━━━━━━━━━━━┛\n`;
+
+    return `${title}${body}\n${footer}\n`;
+};
+
+// --- RANDOM NEWSLETTER CHANNELS (3 channels) ---
+const NEWSLETTER_CHANNELS = [
+    { jid: '120363427280163261@newsletter', name: 'AAQILTech' },
+    { jid: '120363431481085222@newsletter', name: 'AAQILTech' },
+    { jid: '120363426472060176@newsletter', name: 'AAQILTech' }
+];
+
+let lastNewsletterIndex = -1;
+const getRandomNewsletter = () => {
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * NEWSLETTER_CHANNELS.length);
+    } while (idx === lastNewsletterIndex && NEWSLETTER_CHANNELS.length > 1);
+    lastNewsletterIndex = idx;
+    return NEWSLETTER_CHANNELS[idx];
 };
 
 // --- VOICE NOTE SUPPORT ---
@@ -109,60 +135,103 @@ cmd({
     pattern: "menu",
     alias: ["m", "help", "allmenu", "listcmd", "list", "commands"],
     category: "main",
-    react: "📜",
+    react: "👑",
     filename: __filename
 },
 async (conn, mek, m, { from, pushname, reply }) => {
     try {
-        const prefix = config.PREFIX || '.';
-        const categories = [...new Set(Object.values(commands).map(c => c.category))].filter(Boolean);
+        const allCats = [...new Set(Object.values(commands).map(c => c.category))].filter(Boolean);
+
+        const MENU_ORDER = [
+            'main', 'owner', 'download', 'group', 'utility', 'audio', 'misc', 'other',
+            'settings', 'setting', 'search', 'tools', 'reading', 'moderation',
+            'hayasong', 'haya', 'hack', 'fun', 'ai', 'ai-pro'
+        ];
+
+        const orderedCats = MENU_ORDER.filter(c => allCats.includes(c));
+        const restCats = allCats.filter(c => !MENU_ORDER.includes(c));
+        const categories = [...orderedCats, ...restCats];
+
+        const PLAY_FIRST = ['play', 'play2', 'play3', 'video', 'song', 'ytmp3', 'ytmp4'];
+        const sortCmds = (cat, list) => {
+            if (cat !== 'download') return list;
+            const rank = (c) => {
+                const i = PLAY_FIRST.indexOf((c.pattern || '').toLowerCase());
+                return i === -1 ? PLAY_FIRST.length : i;
+            };
+            return [...list].sort((a, b) => rank(a) - rank(b));
+        };
+
         let menuSections = '';
         categories.forEach(cat => {
-            const catCmds = Object.values(commands).filter(c => c.category === cat);
-            menuSections += formatCategory(cat, catCmds, prefix);
+            const catCmds = sortCmds(cat, Object.values(commands).filter(c => c.category === cat));
+            menuSections += formatCategory(cat, catCmds);
         });
 
-        const BOT_NAME = config.BOT_NAME || "AAQIL MD";
-        const OWNER = config.OWNER_NAME || "AAQIL MD";
+        const BOT_NAME = config.BOT_NAME || "AAQIL-MD";
         const uptime = runtime(process.uptime());
         const ramUsed = (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2);
         const totalRam = (os.totalmem() / 1024 / 1024 / 1024).toFixed(2);
 
-        const dec = `┏━━━━━━━━━━━━━━━━━━━━┓
-┃ ✧ *${BOT_NAME}* ✧
-┗━━━━━━━━━━━━━━━━━━━━┛
+        // --- NEW STYLISH HEADER ---
+        let dec = `
+╔═══════════════════════╗
+   ✨ ${toSmallCaps(BOT_NAME)} ✨
+╚═══════════════════════╝
 
-╭──❮ ${toSmallCaps('bot info')} ❯──╮
-│ ✦ ${toSmallCaps('user')} : *${pushname || 'User'}*
-│ ✦ ${toSmallCaps('owner')} : ${OWNER}
-│ ✦ ${toSmallCaps('prefix')} : [ ${prefix} ]
-│ ✦ ${toSmallCaps('mode')} : ${config.MODE || "public"}
-│ ✦ ${toSmallCaps('uptime')} : ${uptime}
-│ ✦ ${toSmallCaps('commands')} : ${Object.keys(commands).length}
-│ ✦ ${toSmallCaps('ram')} : ${ramUsed} MB / ${totalRam} GB
-╰━━━━━━━━━━━━━━━━━━━╯
+   *بِسْمِ اللّٰہِ الرَّحْمٰنِ الرَّحِیْمِ*
+   *اِیَّاکَ نَعۡبُدُ وَ اِیَّاکَ نَسۡتَعِیۡن* ☝️
+
+╭───〔 📊 sʏsᴛᴇᴍ ɪɴғᴏ 〕───╮
+│
+│  🤖 ʙᴏᴛ     » ${toSmallCaps(BOT_NAME)}
+│  👤 ᴏᴡɴᴇʀ   » ${toSmallCaps(config.OWNER_NAME || "AAQIL")}
+│  ⏱️ ᴜᴘᴛɪᴍᴇ  » ${uptime}
+│  📜 ᴄᴍᴅs    » ${Object.keys(commands).length}
+│  🌐 ᴍᴏᴅᴇ    » ${toSmallCaps(config.MODE || "Public")}
+│  💻 ᴘʟᴀᴛғᴏʀᴍ » ${toSmallCaps(os.type())}
+│  🖥️ ʀᴀᴍ    » ${ramUsed} MB / ${totalRam} GB
+│  🟢 sᴛᴀᴛᴜs  » ᴀᴄᴛɪᴠᴇ
+│
+╰────────────────────╯
+
 ${menuSections}
-> *ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴀǫɪʟ*`;
+╔═══════════════════════╗
+   ✨ ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴀǫɪʟ ✨
+╚═══════════════════════╝`;
 
-        const menuImage = { url: BRAND_DP };
-        const contextInfo = getChannelContext(m);
+        let imageToUse = "https://files.catbox.moe/2maqd9.jpg";
 
-        // 1. Menu Image Send with Caption (channel shown on top)
+        // 🔀 RANDOM NEWSLETTER PICK
+        const newsletter = getRandomNewsletter();
+
+        const contextInfo = { 
+            mentionedJid: [m.sender], 
+            forwardingScore: 999, 
+            isForwarded: true, 
+            forwardedNewsletterMessageInfo: { 
+                newsletterJid: newsletter.jid, 
+                newsletterName: newsletter.name, 
+                serverMessageId: 143 
+            } 
+        };
+
+        // Send menu with image URL directly (no local lib/menu.jpg)
         try {
-            await conn.sendMessage(from, {
-                image: menuImage,
-                caption: dec,
-                contextInfo
+            await conn.sendMessage(from, { 
+                image: { url: imageToUse },
+                caption: dec, 
+                contextInfo 
             }, { quoted: mek });
         } catch (imgErr) {
             console.log("Menu image failed, sending text menu:", imgErr.message);
-            await conn.sendMessage(from, {
-                text: dec,
-                contextInfo
+            await conn.sendMessage(from, { 
+                text: dec, 
+                contextInfo 
             }, { quoted: mek });
         }
 
-        // 2. Voice Note
+        // Voice Note
         try {
             const voice = await getVoiceNote();
             await conn.sendMessage(from, {
@@ -174,7 +243,7 @@ ${menuSections}
             console.log("Menu voice note failed, skipping:", audioErr.message);
         }
 
-    } catch (e) {
-        reply(`Error: ${e.message}`);
-    }
+    } catch (e) { 
+        reply(`Error: ${e.message}`); 
+    } 
 });
