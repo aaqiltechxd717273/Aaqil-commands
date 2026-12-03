@@ -1,25 +1,8 @@
 import { fileURLToPath } from 'url';
 import { cmd } from '../command.js';
-import axios from 'axios';
-import { BRAND_DP, BRAND_NAME, getChannelContext } from '../lib/brand.js';
+import { BRAND_NAME, getChannelContext } from '../lib/brand.js';
 
 const __filename = fileURLToPath(import.meta.url);
-
-// Image pehle download hoti hai (4 sec limit) aur yaad rakhi jati hai,
-// is se ping fast aati hai aur catbox down ho to bot atakta nahi.
-let imageCache = null;
-const getImage = async () => {
-    if (imageCache) return imageCache;
-    try {
-        const res = await axios.get(BRAND_DP, { responseType: 'arraybuffer', timeout: 4000 });
-        const buf = Buffer.from(res.data);
-        if (buf.length > 1000) { imageCache = buf; return buf; }
-    } catch (e) {
-        console.log("Ping image download failed:", e.message);
-    }
-    return null;
-};
-getImage().then(() => {}).catch(() => {});
 
 cmd({
     pattern: "ping",
@@ -47,17 +30,18 @@ async (conn, mek, m, { from, reply }) => {
 ╰──────────────────╯
 > *ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴀǫɪʟ*`;
 
-        const contextInfo = getChannelContext(m);
-
-        const buf = await getImage();
-        if (buf) {
-            try {
-                await conn.sendMessage(from, { image: buf, caption: msg, contextInfo }, { quoted: mek });
-                return;
-            } catch (e) {
-                console.log("Ping image send failed:", e.message);
+        // Aapka naya channel
+        const contextInfo = {
+            forwardingScore: 999,
+            isForwarded: true,
+            forwardedNewsletterMessageInfo: {
+                newsletterJid: '120363431150016962@newsletter',
+                newsletterName: 'AHMADTech',
+                serverMessageId: 143
             }
-        }
+        };
+
+        // Sirf text message (koi pic nahi)
         await conn.sendMessage(from, { text: msg, contextInfo }, { quoted: mek });
 
     } catch (e) {
