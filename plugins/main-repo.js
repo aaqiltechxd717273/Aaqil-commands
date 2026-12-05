@@ -12,31 +12,41 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// --- RANDOM NEWSLETTER CHANNELS ---
+// --- RANDOM NEWSLETTER CHANNELS (3 channels) ---
 const NEWSLETTER_CHANNELS = [
-    { jid: '120363413139378625@newsletter', name: 'AAQIL MD' },
-    { jid: '120363413139378625@newsletter', name: 'AAQIL MD' }
+    { jid: '120363427280163261@newsletter', name: 'AAQIL-MD TECH' },
+    { jid: '120363431481085222@newsletter', name: 'AAQIL-MD TECH' },
+    { jid: '120363426472060176@newsletter', name: 'AAQIL-MD TECH' }
 ];
 
+// Har call par random channel, lagatar same repeat na ho
+let lastNewsletterIndex = -1;
 const getRandomNewsletter = () => {
-    return NEWSLETTER_CHANNELS[Math.floor(Math.random() * NEWSLETTER_CHANNELS.length)];
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * NEWSLETTER_CHANNELS.length);
+    } while (idx === lastNewsletterIndex && NEWSLETTER_CHANNELS.length > 1);
+    lastNewsletterIndex = idx;
+    return NEWSLETTER_CHANNELS[idx];
 };
 
 cmd({
     pattern: "repo",
     alias: ["sc", "script", "repository", "deploy"],
-    desc: "Get AAQIL MD deploy link and information",
+    desc: "Get AAQIL-MD deploy link and information",
     react: "📂",
     category: "main",
     filename: __filename,
 },
 async (conn, mek, m, { from, reply, userConfig }) => {
     try {
-        const BOT_NAME = userConfig?.BOT_NAME || config.BOT_NAME || 'AAQIL MD';
-        const OWNER_NAME = userConfig?.OWNER_NAME || config.OWNER_NAME || 'AAQIL MD';
-        
+        const BOT_NAME = userConfig?.BOT_NAME || config.BOT_NAME || 'AAQIL-MD';
+        const OWNER_NAME = userConfig?.OWNER_NAME || config.OWNER_NAME || 'AAQIL-TECH';
+
+        const deployLink = 'https://aaqil-techx.vercel.app/';
+
         // --- REQUESTED STYLE ---
-        const formattedInfo = `AAQIL MD
+        const formattedInfo = `𝘼𝘼𝙌𝙄𝙇 𝙈𝘿🚩
 
 ━━━〔 ✦ ʀᴇᴘᴏ ✦ 〕━━━
 
@@ -48,10 +58,19 @@ async (conn, mek, m, { from, reply, userConfig }) => {
 
 ───────────────
 
-> *ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴀǫɪʟ*`;
+> *ᴘᴏᴡᴇʀᴇᴅ ʙʏ AAQIL*`;
 
         // Pehle lib/menu.jpg (menu wali local pic), na mile to catbox wali pic
-        let imageToSend = { url: "https://files.catbox.moe/utq5vt.jpg" };
+        let imageToSend = { url: "https://files.catbox.moe/2maqd9.jpg" };
+        try {
+            const localMenu = path.join(__dirname, '../lib/menu.jpg');
+            if (fs.existsSync(localMenu)) {
+                const buf = fs.readFileSync(localMenu);
+                if (buf.length > 1000) imageToSend = buf;
+            }
+        } catch (e) {
+            console.log("Local menu pic read error:", e.message);
+        }
 
         // 🔀 RANDOM NEWSLETTER PICK (har repo call par different)
         const newsletter = getRandomNewsletter();
@@ -59,13 +78,13 @@ async (conn, mek, m, { from, reply, userConfig }) => {
         await conn.sendMessage(from, {
             image: imageToSend,
             caption: formattedInfo,
-            contextInfo: { 
+            contextInfo: {
                 mentionedJid: [m.sender],
                 forwardingScore: 999,
                 isForwarded: true,
                 forwardedNewsletterMessageInfo: {
                     newsletterJid: newsletter.jid,
-                    newsletterName: newsletter.name,
+                    newsletterName: `${BOT_NAME} - OFFICIAL`,
                     serverMessageId: 143
                 }
             }
