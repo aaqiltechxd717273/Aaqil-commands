@@ -1,91 +1,97 @@
-import axios from "axios";
-import { cmd } from "../command.js";
+// AAQIL MD
+
+import config from '../config.js';
+import { cmd, commands } from '../command.js';
+import os from "os";
+import { runtime, sleep } from '../lib/functions.js';
+import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-// 🔗 Naya bot link (purana hata diya)
-const BOT_LINK = "https://aaqil-techx.vercel.app/";
+// --- RANDOM NEWSLETTER CHANNELS (3 channels) ---
+const NEWSLETTER_CHANNELS = [
+    { jid: '120363427280163261@newsletter', name: 'AAQIL-MD TECH' },
+    { jid: '120363431481085222@newsletter', name: 'AAQIL-MD TECH' },
+    { jid: '120363426472060176@newsletter', name: 'AAQIL-MD TECH' }
+];
+
+// Har call par random channel, lagatar same repeat na ho
+let lastNewsletterIndex = -1;
+const getRandomNewsletter = () => {
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * NEWSLETTER_CHANNELS.length);
+    } while (idx === lastNewsletterIndex && NEWSLETTER_CHANNELS.length > 1);
+    lastNewsletterIndex = idx;
+    return NEWSLETTER_CHANNELS[idx];
+};
 
 cmd({
-  pattern: "srepo",
-  desc: "GitHub repository ki information fetch karta hai.",
-  category: "other",
-  react: "🍃",
-  filename: __filename
-}, async (conn, m, store, { from, args, reply }) => {
-  try {
-    // ✅ Safe args handling
-    const repoName = Array.isArray(args) ? args.join(" ").trim() : "";
+    pattern: "repo",
+    alias: ["sc", "script", "repository", "deploy"],
+    desc: "Get AAQIL-MD deploy link and information",
+    react: "📂",
+    category: "main",
+    filename: __filename,
+},
+async (conn, mek, m, { from, reply, userConfig }) => {
+    try {
+        const BOT_NAME = userConfig?.BOT_NAME || config.BOT_NAME || 'AAQIL-MD';
+        const OWNER_NAME = userConfig?.OWNER_NAME || config.OWNER_NAME || 'AAQIL-TECH';
 
-    // ❌ Empty check
-    if (!repoName) {
-      return reply(
-        `❌ *GitHub Repo Required!*\n\n` +
-        `📌 Format: \`owner/repo\`\n` +
-        `💡 Example: \`.srepo facebook/react\`\n\n` +
-        `🔗 Bot: ${BOT_LINK}`
-      );
+        const deployLink = 'https://aaqil-techx.vercel.app/';
+
+        // --- REQUESTED STYLE ---
+        const formattedInfo = `𝘼𝘼𝙌𝙄𝙇 𝙈𝘿🚩
+
+━━━〔 ✦ ʀᴇᴘᴏ ✦ 〕━━━
+
+│ ⚡ ᴏᴡɴᴇʀ : *${OWNER_NAME}*
+│ ⚡ ᴠᴇʀsɪᴏɴ : *1.0.0 (Latest)*
+│ ⚡ ᴇɴɢɪɴᴇ : *Node.js / Baileys*
+│ ⚡ ʀᴜɴᴛɪᴍᴇ : *${runtime(process.uptime())}*
+│ ⚡ ᴘᴀɪʀɪɴɢ : *${deployLink}*
+
+───────────────
+
+> *ᴘᴏᴡᴇʀᴇᴅ ʙʏ AAQIL*`;
+
+        // Pehle lib/menu.jpg (menu wali local pic), na mile to catbox wali pic
+        let imageToSend = { url: "https://files.catbox.moe/2maqd9.jpg" };
+        try {
+            const localMenu = path.join(__dirname, '../lib/menu.jpg');
+            if (fs.existsSync(localMenu)) {
+                const buf = fs.readFileSync(localMenu);
+                if (buf.length > 1000) imageToSend = buf;
+            }
+        } catch (e) {
+            console.log("Local menu pic read error:", e.message);
+        }
+
+        // 🔀 RANDOM NEWSLETTER PICK (har repo call par different)
+        const newsletter = getRandomNewsletter();
+
+        await conn.sendMessage(from, {
+            image: imageToSend,
+            caption: formattedInfo,
+            contextInfo: {
+                mentionedJid: [m.sender],
+                forwardingScore: 999,
+                isForwarded: true,
+                forwardedNewsletterMessageInfo: {
+                    newsletterJid: newsletter.jid,
+                    newsletterName: `${BOT_NAME} - OFFICIAL`,
+                    serverMessageId: 143
+                }
+            }
+        }, { quoted: mek });
+
+    } catch (error) {
+        console.error("Error in repo command:", error);
+        reply("❌ Error: Script fetch nahi ho saki.");
     }
-
-    // ✅ Format validation (owner/repo)
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repoName)) {
-      return reply(
-        `❌ *Invalid Format!*\n\n` +
-        `Sahi tarika: \`owner/repo\`\n` +
-        `💡 Example: \`.srepo torvalds/linux\``
-      );
-    }
-
-    // 🌐 GitHub API call
-    const apiUrl = `https://api.github.com/repos/${repoName}`;
-    const { data } = await axios.get(apiUrl, {
-      headers: {
-        "User-Agent": "AAQIL-MD-Bot",
-        "Accept": "application/vnd.github+json"
-      },
-      timeout: 10000
-    });
-
-    // 📝 Response build
-    let responseMsg = `📁 *GitHub Repository Info* 📁\n\n`;
-    responseMsg += `📌 *Name*: ${data.name}\n`;
-    responseMsg += `🔗 *URL*: ${data.html_url}\n`;
-    responseMsg += `📝 *Description*: ${data.description || "No description"}\n`;
-    responseMsg += `⭐ *Stars*: ${data.stargazers_count}\n`;
-    responseMsg += `🍴 *Forks*: ${data.forks_count}\n`;
-    responseMsg += `👀 *Watchers*: ${data.watchers_count}\n`;
-    responseMsg += `🐛 *Open Issues*: ${data.open_issues_count}\n`;
-    responseMsg += `💻 *Language*: ${data.language || "N/A"}\n`;
-    responseMsg += `👤 *Owner*: ${data.owner.login}\n`;
-    responseMsg += `📅 *Created*: ${new Date(data.created_at).toLocaleDateString()}\n`;
-    responseMsg += `🔄 *Updated*: ${new Date(data.updated_at).toLocaleDateString()}\n\n`;
-    responseMsg += `🌐 *Bot*: ${BOT_LINK}\n`;
-    responseMsg += `> *ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀᴀǫɪʟ*`;
-
-    await conn.sendMessage(from, { text: responseMsg }, { quoted: m });
-
-  } catch (error) {
-    console.error("GitHub API Error:", error?.message || error);
-
-    // ✅ Proper error messages
-    let errMsg = "❌ Unknown error occurred.";
-    if (error.response) {
-      if (error.response.status === 404) {
-        errMsg = `❌ *Repository Not Found!*\n\nCheck karo \`owner/repo\` sahi hai?\n💡 Example: \`.srepo facebook/react\``;
-      } else if (error.response.status === 403) {
-        errMsg = `⚠️ *GitHub Rate Limit Reached!*\nThodi der baad try karo.`;
-      } else {
-        errMsg = `❌ GitHub Error: ${error.response.data?.message || error.response.statusText}`;
-      }
-    } else if (error.code === "ECONNABORTED") {
-      errMsg = `⏱️ *Request Timeout!* Internet check karo.`;
-    } else if (error.request) {
-      errMsg = `🌐 *No Response from GitHub!* Connection check karo.`;
-    } else {
-      errMsg = `❌ ${error.message}`;
-    }
-
-    await reply(`${errMsg}\n\n🔗 ${BOT_LINK}`);
-  }
 });
