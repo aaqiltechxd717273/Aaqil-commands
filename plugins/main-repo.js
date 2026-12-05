@@ -61,7 +61,7 @@ async (conn, mek, m, { from, reply, userConfig }) => {
 > *ᴘᴏᴡᴇʀᴇᴅ ʙʏ AAQIL*`;
 
         // Pehle lib/menu.jpg (menu wali local pic), na mile to catbox wali pic
-        let imageToSend = { url: "https://files.catbox.moe/2maqd9.jpg" };
+        let imageToSend = "https://files.catbox.moe/2maqd9.jpg";
         try {
             const localMenu = path.join(__dirname, '../lib/menu.jpg');
             if (fs.existsSync(localMenu)) {
